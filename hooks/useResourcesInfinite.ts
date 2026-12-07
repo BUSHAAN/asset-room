@@ -1,18 +1,33 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Resource } from "@/types/resource.types";
+import { PAGE_SIZE } from "@/lib/site";
 
-export function useResourcesInfinite(searchQuery: string) {
-  const [resources, setResources] = useState<Resource[]>([]);
-  const [page, setPage] = useState(1);
-  const [hasMore, setHasMore] = useState(true);
-  const [loading, setLoading] = useState(false);
+export type InitialResourcePage = {
+  resources: Resource[];
+  total: number;
+};
+
+export function useResourcesInfinite(
+  searchQuery: string,
+  initialPage?: InitialResourcePage
+) {
+  const seeded = Boolean(initialPage) && !searchQuery.trim();
+  const [resources, setResources] = useState<Resource[]>(
+    seeded ? initialPage!.resources : []
+  );
+  const [page, setPage] = useState(seeded ? 2 : 1);
+  const [hasMore, setHasMore] = useState(
+    seeded ? initialPage!.resources.length < initialPage!.total : true
+  );
+  const [loading, setLoading] = useState(!seeded);
   const [error, setError] = useState<string | null>(null);
-  const [total, setTotal] = useState(0);
+  const [total, setTotal] = useState(seeded ? initialPage!.total : 0);
 
   const abortRef = useRef<AbortController | null>(null);
   const requestIdRef = useRef(0);
-  const pageRef = useRef(1);
+  const pageRef = useRef(seeded ? 2 : 1);
   const loadingRef = useRef(false);
+  const skipInitialFetch = useRef(seeded);
 
   const fetchPage = useCallback(
     async (pageToFetch: number, replace = false) => {
@@ -34,7 +49,7 @@ export function useResourcesInfinite(searchQuery: string) {
         const trimmed = searchQuery.trim();
         const params = new URLSearchParams({
           page: pageToFetch.toString(),
-          limit: "12",
+          limit: String(PAGE_SIZE),
           ...(trimmed && { q: trimmed }),
         });
 
@@ -84,6 +99,11 @@ export function useResourcesInfinite(searchQuery: string) {
   );
 
   useEffect(() => {
+    if (skipInitialFetch.current) {
+      skipInitialFetch.current = false;
+      return;
+    }
+
     setResources([]);
     setHasMore(true);
     setPage(1);

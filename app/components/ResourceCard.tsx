@@ -86,10 +86,11 @@ export default function ResourceCard({
         {imageState === "loaded" && image && (
           <img
             src={image}
-            alt=""
+            alt={`Preview of ${displayTitle}`}
             width={640}
             height={400}
             loading={index < 4 ? "eager" : "lazy"}
+            fetchPriority={index === 0 ? "high" : "auto"}
             className="w-full h-full object-cover"
             onError={() => setImageState("error")}
           />

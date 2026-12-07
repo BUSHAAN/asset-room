@@ -52,18 +52,25 @@ export default function AppHeader({ showTagline = true }: AppHeaderProps) {
         <Link href="/" className="flex items-center shrink-0">
           <Image
             src="/logo.png"
-            alt="Asset Room"
+            alt=""
             width={40}
             height={40}
             className="w-10 h-10 rounded-md"
             priority
+            aria-hidden="true"
           />
         </Link>
         <div className="min-w-0">
           <Link href="/">
-            <h1 className="font-display text-[28px] leading-tight text-ink tracking-[-0.02em]">
-              Asset Room
-            </h1>
+            {showTagline ? (
+              <h1 className="font-display text-[28px] leading-tight text-ink tracking-[-0.02em]">
+                Asset Room
+              </h1>
+            ) : (
+              <p className="font-display text-[28px] leading-tight text-ink tracking-[-0.02em]">
+                Asset Room
+              </p>
+            )}
           </Link>
           {showTagline && (
             <p className="text-muted text-sm leading-snug truncate">

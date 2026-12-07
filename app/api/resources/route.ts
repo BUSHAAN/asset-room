@@ -1,78 +1,28 @@
 import { NextResponse } from "next/server";
 import { connectDB } from "@/lib/mongoose";
-import Resource, { TITLE_COLLATION } from "@/models/Resource";
+import Resource from "@/models/Resource";
 import { resourceSchema } from "@/validators/resource";
 import { requireAuth } from "@/lib/auth";
 import { fetchOgImage } from "@/lib/preview";
+import { listResources } from "@/lib/resources";
+import { PAGE_SIZE } from "@/lib/site";
 
 export async function GET(req: Request) {
   try {
-    await connectDB();
-
     const { searchParams } = new URL(req.url);
 
     const q = (searchParams.get("q") || "").trim();
     const rawPage = Number(searchParams.get("page") || 1);
-    const rawLimit = Number(searchParams.get("limit") || 9);
+    const rawLimit = Number(searchParams.get("limit") || PAGE_SIZE);
 
     const page =
       Number.isFinite(rawPage) && rawPage > 0 ? Math.floor(rawPage) : 1;
     const limit = Number.isFinite(rawLimit)
       ? Math.min(Math.max(Math.floor(rawLimit), 1), 50)
-      : 9;
+      : PAGE_SIZE;
 
-    const skip = (page - 1) * limit;
-
-    if (q) {
-      // Substring match (typeahead): $text is token-based and won't match
-      // prefixes like "colo" → "color". Escape regex metacharacters.
-      const escaped = q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-      const filter = {
-        $or: [
-          { title: { $regex: escaped, $options: "i" } },
-          { description: { $regex: escaped, $options: "i" } },
-          { tags: { $regex: escaped, $options: "i" } },
-        ],
-      };
-
-      const [resources, total] = await Promise.all([
-        Resource.find(filter)
-          .collation(TITLE_COLLATION)
-          .sort({ title: 1 })
-          .skip(skip)
-          .limit(limit),
-        Resource.countDocuments(filter),
-      ]);
-
-      return NextResponse.json({
-        data: resources,
-        pagination: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit) || 0,
-        },
-      });
-    }
-
-    const [resources, total] = await Promise.all([
-      Resource.find({})
-        .collation(TITLE_COLLATION)
-        .sort({ title: 1 })
-        .skip(skip)
-        .limit(limit),
-      Resource.countDocuments({}),
-    ]);
-
-    return NextResponse.json({
-      data: resources,
-      pagination: {
-        total,
-        page,
-        limit,
-        totalPages: Math.ceil(total / limit) || 0,
-      },
-    });
+    const result = await listResources({ q, page, limit });
+    return NextResponse.json(result);
   } catch (err) {
     console.error("GET /api/resources:", err);
     return NextResponse.json(
